@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MenuMap - Customer Restrictions</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 850px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #fbf6ec;
+      color: #1b211b;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+    }
+
+    .card {
+      background: white;
+      border: 1px solid #ddd8cc;
+      border-radius: 14px;
+      padding: 24px;
+      margin-top: 24px;
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      font-weight: bold;
+    }
+
+    input, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px;
+      margin-top: 6px;
+      border: 1px solid #cfc9bc;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    button {
+      background: #286b4c;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 18px;
+    }
+
+    button:hover {
+      background: #1f543c;
+    }
+
+    .customer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      border-top: 1px solid #e5e0d6;
+      padding: 16px 0;
+    }
+
+    .customer button {
+      width: auto;
+      background: #a33d35;
+      margin-top: 0;
+    }
+
+    .message {
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    .error {
+      color: #a33d35;
+    }
+
+    .success {
+      color: #286b4c;
+    }
+  </style>
+</head>
+<body>
+  <h1>Customer Restrictions</h1>
+  <p>Block customers from placing orders at your restaurant.</p>
+
+  <div class="card">
+    <h2>Restaurant</h2>
+
+    <label for="restaurantId">Restaurant ID</label>
+    <input id="restaurantId" type="number" value="1" min="1">
+
+    <button onclick="loadRestrictions()">Load Blocked Customers</button>
+  </div>
+
+  <div class="card">
+    <h2>Block a Customer</h2>
+
+    <label for="customerId">Customer ID</label>
+    <input id="customerId" type="number" min="1" required>
+
+    <label for="reason">Reason</label>
+    <textarea id="reason" placeholder="Enter the reason for blocking this customer"></textarea>
+
+    <label for="endsAt">Optional End Date</label>
+    <input id="endsAt" type="datetime-local">
+
+    <button onclick="blockCustomer()">Block Customer</button>
+    <div id="message" class="message"></div>
+  </div>
+
+  <div class="card">
+    <h2>Currently Blocked Customers</h2>
+    <div id="customers">Click “Load Blocked Customers” to view them.</div>
+  </div>
+
+  <script>
+    const API = "api/business/restrictions";
+
+    function restaurantId() {
+      return document.getElementById("restaurantId").value;
+    }
+
+    function showMessage(text, success = false) {
+      const message = document.getElementById("message");
+      message.textContent = text;
+      message.className = success ? "message success" : "message error";
+    }
+
+    async function loadRestrictions() {
+      const response = await fetch(
+        `${API}?restaurantId=${encodeURIComponent(restaurantId())}`,
+        { credentials: "include" }
+      );
+
+      const customers = document.getElementById("customers");
+
+      if (!response.ok) {
+        customers.textContent = "Could not load blocked customers.";
+        return;
+      }
+
+      const restrictions = await response.json();
+
+      if (restrictions.length === 0) {
+        customers.textContent = "No blocked customers.";
+        return;
+      }
+
+      customers.innerHTML = "";
+
+      restrictions.forEach(restriction => {
+        const row = document.createElement("div");
+        row.className = "customer";
+
+        const information = document.createElement("div");
+        information.innerHTML =
+          `<strong>${restriction.email}</strong><br>` +
+          `Customer ID: ${restriction.customerId}<br>` +
+          `Reason: ${restriction.reason}`;
+
+        const button = document.createElement("button");
+        button.textContent = "Unblock";
+        button.onclick = () => unblockCustomer(restriction.customerId);
+
+        row.appendChild(information);
+        row.appendChild(button);
+        customers.appendChild(row);
+      });
+    }
+
+    async function blockCustomer() {
+      const customerId = Number(document.getElementById("customerId").value);
+      const reason = document.getElementById("reason").value.trim();
+      const dateInput = document.getElementById("endsAt").value;
+
+      if (!customerId || !reason) {
+        showMessage("Customer ID and reason are required.");
+        return;
+      }
+
+      const endsAt = dateInput ? `${dateInput}:00` : null;
+
+      const response = await fetch(API, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          restaurantId: Number(restaurantId()),
+          customerId,
+          reason,
+          endsAt
+        })
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        showMessage(error.error || "Could not block customer.");
+        return;
+      }
+
+      showMessage("Customer was blocked successfully.", true);
+      document.getElementById("customerId").value = "";
+      document.getElementById("reason").value = "";
+      document.getElementById("endsAt").value = "";
+      loadRestrictions();
+    }
+
+    async function unblockCustomer(customerId) {
+      const response = await fetch(
+        `${API}?restaurantId=${encodeURIComponent(restaurantId())}&customerId=${customerId}`,
+        {
+          method: "DELETE",
+          credentials: "include"
+        }
+      );
+
+      if (!response.ok) {
+        showMessage("Could not unblock customer.");
+        return;
+      }
+
+      showMessage("Customer was unblocked successfully.", true);
+      loadRestrictions();
+    }
+  </script>
+</body>
+</html>
