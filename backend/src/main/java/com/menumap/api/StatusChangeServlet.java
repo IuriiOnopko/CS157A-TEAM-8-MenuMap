@@ -23,7 +23,7 @@ public class StatusChangeServlet extends HttpServlet {
 
     private static final String DELETE_CUST = "DELETE FROM customer WHERE user_id = ?";
 
-    private static final String CHANGE_STATUS = "UPDATE user_account SET account_status = SUSPENDED WHERE user_id = ?";
+    private static final String CHANGE_STATUS = "UPDATE user_account SET account_status = 'SUSPENDED' WHERE user_id = ?";
 
     private static final String SHOW_USERS = "SELECT user_id, name, account_status, account_type, email, phone_number FROM user_account";
 
@@ -40,6 +40,7 @@ public class StatusChangeServlet extends HttpServlet {
             PreparedStatement ps = Database.prepare(connection, SHOW_USERS);
             ResultSet rs = ps.executeQuery();
 
+            rs.next();
             String Acc_Type = rs.getString("account_type");
 
             if (action.equals("suspend")) {
@@ -55,7 +56,9 @@ public class StatusChangeServlet extends HttpServlet {
             }
 
         } catch (Exception e) {
-
+            e.printStackTrace();
+            resp.setStatus(500);
+            resp.getWriter().write("{\"error\": \"Did not work\"}");
         }
     }
 
@@ -81,7 +84,9 @@ public class StatusChangeServlet extends HttpServlet {
 
             Json.write(resp, 200, user);
         } catch (Exception e) {
-
+            e.printStackTrace();
+            resp.setStatus(500);
+            resp.getWriter().write("{\"error\": \"Did not work\"}");
         }
     }
 }

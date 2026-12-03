@@ -1,10 +1,12 @@
 import React from "react";
 
-// Small Customer / Business switch shown at the top of both login pages.
-// Each side is a link to its own page: /login and /business/login.
-export default function LoginTypeSwitch({ active }: { active: "customer" | "business" }) {
+type LoginType = "customer" | "business" | "admin";
+
+// Small Customer / Business / Admin switch shown at the top of the login pages.
+// Each side is a link to its own page: /login, /business/login and /admin/login.
+export default function LoginTypeSwitch({ active }: { active: LoginType }) {
   const base = process.env.PUBLIC_URL;
-  const tab = (key: "customer" | "business", label: string, href: string) => {
+  const tab = (key: LoginType, label: string, href: string) => {
     const on = active === key;
     return (
       <a
@@ -20,9 +22,10 @@ export default function LoginTypeSwitch({ active }: { active: "customer" | "busi
   };
 
   return (
-    <div className="mb-7 flex gap-1 p-1 rounded-[10px] bg-[#EFEADF] w-full max-w-[260px]">
+    <div className="mb-7 flex gap-1 p-1 rounded-[10px] bg-[#EFEADF] w-full max-w-[340px]">
       {tab("customer", "Customer", `${base}/login`)}
       {tab("business", "Business", `${base}/business/login`)}
+      {tab("admin", "Admin", `${base}/admin/login`)}
     </div>
   );
 }

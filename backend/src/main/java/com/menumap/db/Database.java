@@ -41,7 +41,7 @@ public final class Database {
         PreparedStatement ps = conn.prepareStatement(sql);
         for (int i = 0; i < params.length; i++)
             ps.setObject(i + 1, params[i]); // +1, since JDBC params start at 1
-        
+
         return ps;
     }
 

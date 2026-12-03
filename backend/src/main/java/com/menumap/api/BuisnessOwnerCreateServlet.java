@@ -7,7 +7,6 @@ import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.menumap.api.StatusChangeServlet.Users;
 import com.menumap.db.Database;
 
 import jakarta.servlet.annotation.WebServlet;
@@ -38,13 +37,14 @@ public class BuisnessOwnerCreateServlet extends HttpServlet {
             PreparedStatement ps = Database.prepare(connection, GET_MAX);
             ResultSet rs = ps.executeQuery();
 
+            rs.next();
             int max_id = rs.getInt("id") + 1;
 
             Long admin_id = CurrentUser.id(req);
 
             String insertBusAcc_Sql = "INSERT INTO user_account (user_id, email, password_hash, phone_number, "
                     + "name, account_type, account_status, created_at, updated_at) VALUES"
-                    + "(?, ?, ?, ?, ?, BUSINESS_OWNER, ACTIVE, NOW(), NOW())";
+                    + "(?, ?, ?, ?, ?, 'BUSINESS_OWNER', 'ACTIVE', NOW(), NOW())";
 
             String ADD_OWNS_REST = "INSERT INTO owns_restaurant (restaurant_id, business_owner_id, assigned_by_admin_id, assigned_at) VALUES"
                     + " (?, ?, ?, NOW())";
@@ -84,7 +84,9 @@ public class BuisnessOwnerCreateServlet extends HttpServlet {
 
             Json.write(resp, 200, rests);
         } catch (Exception e) {
-
+            e.printStackTrace();
+            resp.setStatus(500);
+            resp.getWriter().write("{\"error\": \"Did not work\"}");
         }
     }
 }
