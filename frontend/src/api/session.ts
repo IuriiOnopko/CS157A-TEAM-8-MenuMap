@@ -1,6 +1,7 @@
 /**
- * Who is signed in (SessionServlet). The backend keeps the signed-in user in
- * the Tomcat session cookie, so these calls need no token.
+ * Who is signed in (SessionServlet). The backend keeps the signed-in user in its
+ * session on the server; the browser's JSESSIONID cookie only says which session
+ * is its own, so these calls need no token.
  */
 import { apiFetch } from "./http";
 
@@ -18,15 +19,4 @@ export async function getSession(): Promise<SessionUser | null> {
 
 export function endSession(): Promise<void> {
   return apiFetch<void>("/session", { method: "DELETE" });
-}
-
-// TEMPORARY: password-less test sign-in (TestCustomerServlet). Remove with
-// TestCustomerPicker.tsx once the team's real login exists.
-
-export function getTestCustomers(): Promise<SessionUser[]> {
-  return apiFetch<SessionUser[]>("/test-customers");
-}
-
-export function signInAsTestCustomer(userId: number): Promise<SessionUser> {
-  return apiFetch<SessionUser>("/test-customers", { method: "POST", body: JSON.stringify({ userId }) });
 }

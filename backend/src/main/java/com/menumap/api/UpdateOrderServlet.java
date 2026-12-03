@@ -36,7 +36,7 @@ public class UpdateOrderServlet extends HttpServlet {
 
             Order order = null;
             while (rs.next()) {
-                // rows are sorted by order_id DESC, so a different order_id means the next
+                // rows are sorted by submitted_at DESC and order_id DESC, so a different order_id means the next
                 // order has started
                 if (order == null || order.id() != rs.getLong("order_id")) {
                     order = new Order(rs.getLong("order_id"), rs.getLong("restaurant_id"), rs.getString("name"),

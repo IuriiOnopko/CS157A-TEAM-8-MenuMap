@@ -55,7 +55,7 @@ public class OrderServlet extends HttpServlet {
     private static final String CUSTOMER_SQL =
             "SELECT user_id FROM user_account WHERE user_id = ? AND account_type = 'CUSTOMER' AND account_status = 'ACTIVE'";
 
-    // avoids inactive restaurants in search
+    // avoids inactive restaurants in order
     private static final String RESTAURANT_SQL =
             "SELECT name, is_open FROM restaurant WHERE restaurant_id = ? AND is_active = 1";
 
@@ -174,7 +174,8 @@ public class OrderServlet extends HttpServlet {
             if (!rs.next())
                 throw new ApiError(404, "This restaurant isn't on MenuMap.");
             
-            if (!rs.getBoolean("is_open"))
+            // the owner has to be taking orders, and today's posted hours have to include this moment
+            if (!rs.getBoolean("is_open") || OpenNow.closedByHours(conn).contains(restaurantId))
                 throw new ApiError(409, rs.getString("name") + " is closed right now.");
 
             return rs.getString("name");
@@ -319,7 +320,7 @@ public class OrderServlet extends HttpServlet {
 
             Order order = null;
             while (rs.next()) {
-                // rows are sorted by order_id DESC, so a different order_id means the next order has started
+                // rows are sorted by submitted_at and order_id DESC, so a different order_id means the next order has started
                 if (order == null || order.id() != rs.getLong("order_id")) {
                     order = new Order(rs.getLong("order_id"), rs.getLong("restaurant_id"), rs.getString("name"),
                             rs.getString("order_method"), rs.getString("table_code"), rs.getString("current_status"),

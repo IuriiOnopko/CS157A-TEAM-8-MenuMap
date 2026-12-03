@@ -37,6 +37,9 @@ public class RestaurantRestrictionServlet extends HttpServlet {
             "SELECT 1 FROM owns_restaurant " +
             "WHERE restaurant_id = ? AND business_owner_id = ?";
 
+    private static final String CUSTOMER_SQL =
+            "SELECT 1 FROM customer WHERE user_id = ?";
+
     private static final String LIST_SQL =
             "SELECT r.customer_id, u.email, r.reason, r.starts_at, r.ends_at " +
             "FROM restaurant_customer_restriction r " +
@@ -140,6 +143,12 @@ public class RestaurantRestrictionServlet extends HttpServlet {
                 return;
             }
 
+            // without this, a mistyped ID would be "blocked" but never show up in the list
+            if (!isCustomer(conn, body.customerId())) {
+                Json.error(resp, 404, "No customer account has that ID.");
+                return;
+            }
+
             Timestamp endsAt = null;
 
             if (body.endsAt() != null && !body.endsAt().isBlank()) {
@@ -210,6 +219,19 @@ public class RestaurantRestrictionServlet extends HttpServlet {
 
         try (PreparedStatement ps =
                      Database.prepare(conn, OWNER_SQL, restaurantId, ownerId);
+             ResultSet rs = ps.executeQuery()) {
+
+            return rs.next();
+        }
+    }
+
+    private static boolean isCustomer(
+            Connection conn,
+            long customerId
+    ) throws SQLException {
+
+        try (PreparedStatement ps =
+                     Database.prepare(conn, CUSTOMER_SQL, customerId);
              ResultSet rs = ps.executeQuery()) {
 
             return rs.next();

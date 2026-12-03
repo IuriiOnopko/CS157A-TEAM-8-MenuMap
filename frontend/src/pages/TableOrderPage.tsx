@@ -5,10 +5,10 @@ import { lookupTable, placeOrder, TableInfo } from "../api/orders";
 import { getRestaurant, RestaurantDetail } from "../api/restaurants";
 import CartBar from "../components/menu/CartBar";
 import MenuList from "../components/menu/MenuList";
-import TestCustomerPicker from "../components/TestCustomerPicker";
 import { useCart } from "../lib/cart";
 import { rememberGuestOrder } from "../lib/guestOrders";
 import { useSession } from "../session/SessionContext";
+import { loginPath } from "../utils/loginRedirect";
 
 /**
  * /table/:token — where a table's QR code leads. The code works as the
@@ -22,10 +22,9 @@ export default function TableOrderPage() {
   const [table, setTable] = useState<TableInfo | null>(null);
   const [detail, setDetail] = useState<RestaurantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const cart = useCart();
+  const cart = useCart(`table:${token}`);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [signInOpen, setSignInOpen] = useState(false);
 
   // Waits for the session check and reloads after signing in, so a restriction on this customer shows up
   const userId = user?.id;
@@ -63,8 +62,17 @@ export default function TableOrderPage() {
     }
   };
 
+  // Keeps the cart while they log in; the login page brings them back to this table
+  const logIn = () => {
+    cart.stash();
+    navigate(loginPath(`/table/${token}`));
+  };
+
   const isOpen = detail?.restaurant.isOpen ?? false;
-  const canOrder = !!detail && isOpen && !detail.restriction;
+
+  // Guests and customers can order at a table. A signed-in business owner can't (the server refuses it)
+  const nonCustomer = !!user && user.accountType !== "CUSTOMER";
+  const canOrder = !!detail && isOpen && !detail.restriction && !nonCustomer;
 
   return (
     <div className="min-h-screen flex flex-col bg-cream font-body text-ink">
@@ -78,10 +86,10 @@ export default function TableOrderPage() {
           ) : (
             <button
               type="button"
-              onClick={() => setSignInOpen(true)}
+              onClick={logIn}
               className="text-[13px] font-semibold text-sage hover:text-sage-dark"
             >
-              Sign in to save this order
+              Log in to save this order
             </button>
           )}
         </div>
@@ -108,11 +116,13 @@ export default function TableOrderPage() {
                 Dine-in · Table {table.tableCode}
               </span>
               <h1 className="m-0 font-display text-3xl font-semibold tracking-tight">{table.restaurantName}</h1>
-              <p className="m-0 text-[14.5px] text-muted">
-                {user
-                  ? `Ordering as ${user.name}. This order will also appear in your order history.`
-                  : "Ordering as a guest. You can follow the order from this device."}
-              </p>
+              {!nonCustomer && (
+                <p className="m-0 text-[14.5px] text-muted">
+                  {user
+                    ? `Ordering as ${user.name}. This order will also appear in your order history.`
+                    : "Ordering as a guest. You can follow the order from this device."}
+                </p>
+              )}
             </div>
 
             {detail.restriction && (
@@ -123,6 +133,12 @@ export default function TableOrderPage() {
             {!isOpen && (
               <div className="rounded-xl px-4 py-3 bg-[#F3EFE4] text-[14px] text-muted">
                 {table.restaurantName} isn't taking orders right now. Please ask the staff.
+              </div>
+            )}
+            {nonCustomer && (
+              <div className="rounded-xl px-4 py-3 bg-[#F3EFE4] text-[14px] text-muted">
+                You're signed in with {user?.accountType === "BUSINESS_OWNER" ? "a business" : "an administrator"} account,
+                which can't place orders. Guests and customer accounts can order at this table.
               </div>
             )}
 
@@ -146,14 +162,6 @@ export default function TableOrderPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {signInOpen && (
-        <TestCustomerPicker
-          reason="Sign in to save this order to your account. You can also order as a guest."
-          onClose={() => setSignInOpen(false)}
-          onSignedIn={() => setSignInOpen(false)}
-        />
       )}
     </div>
   );

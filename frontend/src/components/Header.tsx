@@ -5,8 +5,16 @@ import { useSession } from "../session/SessionContext";
 // Section links point at the home page, so they also work from the other pages
 const HOME = `${process.env.PUBLIC_URL}/`;
 
+const NAV_LINK = "text-[15px] font-medium text-muted hover:text-ink transition-colors";
+
 export default function Header() {
   const { user, signOut } = useSession();
+
+  // A business owner gets their dashboard instead of the diner links (restaurants, their own orders)
+  const owner = user?.accountType === "BUSINESS_OWNER";
+
+  // The name opens the person's own page: account settings for a customer, the dashboard for an owner
+  const namePage = user?.accountType === "CUSTOMER" ? "/account" : owner ? "/business/dashboard" : null;
 
   return (
     <header className="sticky top-0 z-40 bg-cream/95 backdrop-blur border-b border-border">
@@ -29,34 +37,27 @@ export default function Header() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-7 flex-grow">
-          <Link
-            to="/restaurants"
-            className="text-[15px] font-medium text-muted hover:text-ink transition-colors"
-          >
-            Restaurants
-          </Link>
-          <Link
-            to="/orders"
-            className="text-[15px] font-medium text-muted hover:text-ink transition-colors"
-          >
-            My orders
-          </Link>
-          <a
-            href={`${HOME}#how-it-works`}
-            className="text-[15px] font-medium text-muted hover:text-ink transition-colors"
-          >
+          {owner ? (
+            <Link to="/business/dashboard" className={NAV_LINK}>
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link to="/restaurants" className={NAV_LINK}>
+                Restaurants
+              </Link>
+              <Link to="/orders" className={NAV_LINK}>
+                My orders
+              </Link>
+            </>
+          )}
+          <a href={`${HOME}#how-it-works`} className={NAV_LINK}>
             How it works
           </a>
-          <a
-            href={`${HOME}#for-businesses`}
-            className="text-[15px] font-medium text-muted hover:text-ink transition-colors"
-          >
+          <a href={`${HOME}#for-businesses`} className={NAV_LINK}>
             For businesses
           </a>
-          <a
-            href={`${HOME}#about`}
-            className="text-[15px] font-medium text-muted hover:text-ink transition-colors"
-          >
+          <a href={`${HOME}#about`} className={NAV_LINK}>
             About
           </a>
         </nav>
@@ -64,8 +65,8 @@ export default function Header() {
         <div className="flex items-center gap-3 ml-auto md:ml-0">
           {user ? (
             <>
-              {user.accountType === "CUSTOMER" ? (
-                <Link to="/account" className="text-sm font-medium text-muted hover:text-sage transition-colors">
+              {namePage ? (
+                <Link to={namePage} className="text-sm font-medium text-muted hover:text-sage transition-colors">
                   {user.name}
                 </Link>
               ) : (

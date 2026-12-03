@@ -93,20 +93,32 @@ export type RestaurantDetail = {
 
 export type DietaryClassification = { id: number; name: string; description: string | null };
 
+/** A part of the map, in degrees. */
+export type MapArea = { south: number; west: number; north: number; east: number };
+
 export type SearchParams = {
   query: string;
-  dietId: number | null;
+  /** One dish has to meet all of these diets. */
+  dietIds: number[];
   maxCalories: number | null;
   openOnly: boolean;
+  /** Only restaurants in this part of the map (the server caps its size too). */
+  area: MapArea | null;
 };
 
 /** GET /api/restaurants — every word of the query must match the restaurant, its cuisine, or a dish. */
 export function searchRestaurants(params: SearchParams, signal?: AbortSignal): Promise<RestaurantSummary[]> {
   const qs = new URLSearchParams();
   if (params.query.trim()) qs.set("q", params.query.trim());
-  if (params.dietId !== null) qs.set("diet", String(params.dietId));
+  params.dietIds.forEach((id) => qs.append("diet", String(id)));
   if (params.maxCalories !== null) qs.set("maxCalories", String(params.maxCalories));
   if (params.openOnly) qs.set("open", "1");
+  if (params.area) {
+    qs.set("south", String(params.area.south));
+    qs.set("west", String(params.area.west));
+    qs.set("north", String(params.area.north));
+    qs.set("east", String(params.area.east));
+  }
   return apiFetch<RestaurantSummary[]>(`/restaurants?${qs}`, { signal });
 }
 

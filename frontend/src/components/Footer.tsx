@@ -1,6 +1,11 @@
 import React from "react";
+import { useSession } from "../session/SessionContext";
 
 export default function Footer() {
+  // A signed-in business owner skips the diner links and goes straight to the dashboard
+  const { user } = useSession();
+  const owner = user?.accountType === "BUSINESS_OWNER";
+
   return (
     <footer className="mt-auto border-t border-border bg-[#F3EFE4]">
       <div className="max-w-6xl mx-auto px-6 md:px-10 py-11 flex flex-wrap justify-between gap-10">
@@ -17,18 +22,20 @@ export default function Footer() {
         </div>
 
         <div className="flex gap-16 flex-wrap">
-          <FooterColumn
-            title="Diners"
-            links={[
-              ["Browse restaurants", `${process.env.PUBLIC_URL}/restaurants`],
-              ["How ordering works", "#how-it-works"],
-            ]}
-          />
+          {!owner && (
+            <FooterColumn
+              title="Diners"
+              links={[
+                ["Browse restaurants", `${process.env.PUBLIC_URL}/restaurants`],
+                ["How ordering works", "#how-it-works"],
+              ]}
+            />
+          )}
           <FooterColumn
             title="Businesses"
             links={[
               ["List your restaurant", `${process.env.PUBLIC_URL}/business/apply`],
-              ["Owner dashboard", `${process.env.PUBLIC_URL}/business/login`],
+              ["Owner dashboard", `${process.env.PUBLIC_URL}/business/${owner ? "dashboard" : "login"}`],
             ]}
           />
           <FooterColumn

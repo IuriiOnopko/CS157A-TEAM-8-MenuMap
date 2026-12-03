@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { errorMessage } from "../../api/http";
 import { placeOrder } from "../../api/orders";
 import { getRestaurant, OpeningHours, RestaurantDetail as Detail, RestaurantSummary } from "../../api/restaurants";
 import { useCart } from "../../lib/cart";
 import { formatDateTime, formatHours, priceLevel } from "../../lib/format";
 import { useSession } from "../../session/SessionContext";
+import { loginPath } from "../../utils/loginRedirect";
 import CartBar from "../menu/CartBar";
 import MenuList from "../menu/MenuList";
-import TestCustomerPicker from "../TestCustomerPicker";
 import { OpenStatus } from "./RestaurantList";
 
 type Props = {
@@ -20,16 +20,20 @@ type Props = {
 
 const WEEKDAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 
+// The restaurants are in California. "Today" uses their clock, the same one the server uses
+// to decide whether a restaurant is open (OpenNow.ZONE), whatever time zone the viewer is in
+const RESTAURANT_TIME_ZONE = "America/Los_Angeles";
+
 /** One restaurant in the side panel: details, hours, and its menu with pickup ordering. */
 export default function RestaurantDetail({ restaurantId, onBack, onLoaded }: Props) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, loading: sessionLoading } = useSession();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const cart = useCart();
+  const cart = useCart(`restaurant:${restaurantId}`);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [signInOpen, setSignInOpen] = useState(false);
 
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
@@ -64,8 +68,18 @@ export default function RestaurantDetail({ restaurantId, onBack, onLoaded }: Pro
     }
   };
 
+  // Keeps the cart while they log in; the login page brings them back to this menu to place the order
+  const logInFirst = () => {
+    cart.stash();
+    navigate(loginPath(location.pathname + location.search));
+  };
+
   const r = detail?.restaurant;
-  const canOrder = !!detail && detail.restaurant.isOpen && !detail.restriction;
+
+  // Only customer accounts can order (a guest fills the cart and logs in to place it).
+  // A business owner signed in here can browse the menu, but gets no order buttons
+  const nonCustomer = !!user && user.accountType !== "CUSTOMER";
+  const canOrder = !!detail && detail.restaurant.isOpen && !detail.restriction && !nonCustomer;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -126,6 +140,12 @@ export default function RestaurantDetail({ restaurantId, onBack, onLoaded }: Pro
                 {r.name} is closed right now. You can browse the menu, but ordering is paused.
               </div>
             )}
+            {nonCustomer && (
+              <div className="rounded-xl px-3.5 py-3 bg-[#F3EFE4] text-[13.5px] text-muted">
+                You're signed in with {user?.accountType === "BUSINESS_OWNER" ? "a business" : "an administrator"} account.
+                You can browse the menu, but only customer accounts can place orders.
+              </div>
+            )}
 
             <div className="flex flex-col gap-3">
               <div>
@@ -146,21 +166,10 @@ export default function RestaurantDetail({ restaurantId, onBack, onLoaded }: Pro
         <CartBar
           cart={cart}
           actionLabel="Place pickup order"
-          note={user ? <>Pickup order for {user.name}</> : <>You'll be asked to sign in first.</>}
+          note={user ? <>Pickup order for {user.name}</> : <>You'll be asked to log in first.</>}
           submitting={submitting}
           error={submitError}
-          onSubmit={() => (user ? submit() : setSignInOpen(true))}
-        />
-      )}
-
-      {signInOpen && (
-        <TestCustomerPicker
-          reason="Sign in to order for pickup."
-          onClose={() => setSignInOpen(false)}
-          onSignedIn={() => {
-            setSignInOpen(false);
-            submit();
-          }}
+          onSubmit={user ? submit : logInFirst}
         />
       )}
     </div>
@@ -169,7 +178,7 @@ export default function RestaurantDetail({ restaurantId, onBack, onLoaded }: Pro
 
 /** Collapsible weekly hours, today's open first. */
 function HoursList({ hours }: { hours: OpeningHours[] }) {
-  const todayName = WEEKDAYS[(new Date().getDay() + 6) % 7]; // getDay() starts the week on Sunday
+  const todayName = new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: RESTAURANT_TIME_ZONE }).toUpperCase();
   const today = hours.find((h) => h.weekday === todayName);
   return (
     <details className="group">

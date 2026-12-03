@@ -39,7 +39,7 @@ public class RestaurantCountServlet extends HttpServlet {
 
         } catch (SQLException e) {
             log("Restaurant count query failed", e);
-            resp.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE); // valid status code return
+            resp.setStatus(503); // the database can't be reached
 
             // writing JSON styled response
             resp.getWriter().write("{\"error\": \"Database unavailable\"}");

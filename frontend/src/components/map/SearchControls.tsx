@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import type { DietaryClassification } from "../../api/restaurants";
 
-export type Filters = { dietId: number | null; maxCalories: number | null; openOnly: boolean };
+export type Filters = { dietIds: number[]; maxCalories: number | null; openOnly: boolean };
 
-export const NO_FILTERS: Filters = { dietId: null, maxCalories: null, openOnly: false };
+export const NO_FILTERS: Filters = { dietIds: [], maxCalories: null, openOnly: false };
 
 const CALORIE_LIMITS = [500, 650, 800];
 
@@ -22,6 +22,14 @@ const chipOn = "bg-sage border-sage text-[#FBF6EC]";
 
 /** Search box plus one scrollable row of filters, at the top of the map's side panel. */
 export default function SearchControls({ query, onQueryChange, filters, onFiltersChange, diets, nearMe }: Props) {
+  const [dietsOpen, setDietsOpen] = useState(false);
+
+  const toggleDiet = (id: number) => {
+    const picked = filters.dietIds;
+    const dietIds = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
+    onFiltersChange({ ...filters, dietIds });
+  };
+
   return (
     <div className="flex flex-col gap-2.5">
       <label className="relative block">
@@ -78,13 +86,18 @@ export default function SearchControls({ query, onQueryChange, filters, onFilter
           {nearMe.locating ? "Locating…" : "Near me"}
         </button>
 
-        <ChipSelect
-          label="Diet"
-          value={filters.dietId}
-          onChange={(dietId) => onFiltersChange({ ...filters, dietId })}
-          emptyLabel="Any diet"
-          options={diets.map((d) => ({ value: d.id, label: d.name }))}
-        />
+        <button
+          type="button"
+          aria-expanded={dietsOpen}
+          disabled={diets.length === 0}
+          onClick={() => setDietsOpen((open) => !open)}
+          className={`${chip} pl-3 pr-2.5 py-1.5 flex items-center gap-1.5 ${
+            filters.dietIds.length > 0 ? chipOn : chipOff
+          }`}
+        >
+          {dietsLabel(filters.dietIds, diets)}
+          <Chevron className={dietsOpen ? "rotate-180" : ""} />
+        </button>
 
         <ChipSelect
           label="Calories"
@@ -95,8 +108,46 @@ export default function SearchControls({ query, onQueryChange, filters, onFilter
         />
       </div>
 
+      {dietsOpen && (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Diets">
+            {diets.map((d) => {
+              const on = filters.dietIds.includes(d.id);
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  aria-pressed={on}
+                  title={d.description ?? undefined}
+                  onClick={() => toggleDiet(d.id)}
+                  className={`${chip} px-2.5 py-1 ${on ? chipOn : chipOff}`}
+                >
+                  {d.name}
+                </button>
+              );
+            })}
+          </div>
+          <p className="m-0 text-[12.5px] text-muted-2">Shows places with a dish that meets every diet you pick.</p>
+        </div>
+      )}
+
       {nearMe.error && <p className="m-0 text-[12.5px] text-[#B42318]">{nearMe.error}</p>}
     </div>
+  );
+}
+
+/** Text on the diet chip: "Any diet", the one diet's name, or how many are picked. */
+function dietsLabel(picked: number[], diets: DietaryClassification[]): string {
+  if (picked.length === 0) return "Any diet";
+  if (picked.length > 1) return `${picked.length} diets`;
+  return diets.find((d) => d.id === picked[0])?.name ?? "1 diet";
+}
+
+function Chevron({ className = "" }: { className?: string }) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -130,9 +181,7 @@ function ChipSelect({
           </option>
         ))}
       </select>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="absolute right-2.5 pointer-events-none">
-        <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <Chevron className="absolute right-2.5 pointer-events-none" />
     </label>
   );
 }

@@ -138,7 +138,7 @@ public class UserSettings extends HttpServlet {
 
                 default -> throw new ApiError(404, "Not found.");
             }
-            resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            resp.setStatus(204); // done, nothing to send back
 
         } catch (ApiError e) {
             Json.error(resp, e.status, e.getMessage());

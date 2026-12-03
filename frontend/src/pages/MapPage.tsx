@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { errorMessage } from "../api/http";
 import {
   DietaryClassification,
   getDietaryClassifications,
+  MapArea,
   RestaurantSummary,
   searchRestaurants,
 } from "../api/restaurants";
@@ -12,6 +13,8 @@ import RestaurantList, { ListedRestaurant } from "../components/map/RestaurantLi
 import RestaurantMap from "../components/map/RestaurantMap";
 import SearchControls, { Filters, NO_FILTERS } from "../components/map/SearchControls";
 import { LatLng, milesBetween, plural } from "../lib/format";
+import { sameArea } from "../lib/mapArea";
+import { useSession } from "../session/SessionContext";
 
 /**
  * /restaurants and /restaurants/:restaurantId — the full-screen map with a
@@ -19,12 +22,13 @@ import { LatLng, milesBetween, plural } from "../lib/format";
  * No sign-in needed to browse.
  *
  * Hovering a result highlights its pin; clicking a pin scrolls the list to
- * that restaurant.
+ * that restaurant. Only the part of the map being viewed is searched.
  */
 export default function MapPage() {
   const { restaurantId } = useParams();
   const openId = restaurantId && /^\d+$/.test(restaurantId) ? Number(restaurantId) : null;
   const navigate = useNavigate();
+  const owner = useSession().user?.accountType === "BUSINESS_OWNER";
 
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -33,6 +37,10 @@ export default function MapPage() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [retries, setRetries] = useState(0);
+
+  // The part of the map being viewed. Nothing is searched until the map reports it
+  const [area, setArea] = useState<MapArea | null>(null);
+  const [areaCapped, setAreaCapped] = useState(false);
 
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -48,12 +56,19 @@ export default function MapPage() {
       .catch(() => setDiets([])); // the diet filter just stays empty
   }, []);
 
-  // Search as the user types (after a short pause) and whenever a filter changes
+  // The map reports its area after every move. An unchanged area keeps the old object, so no new search starts
+  const changeArea = useCallback((next: MapArea, capped: boolean) => {
+    setArea((prev) => (prev && sameArea(prev, next) ? prev : next));
+    setAreaCapped(capped);
+  }, []);
+
+  // Search the viewed area as the user types (after a short pause), moves the map, or changes a filter
   useEffect(() => {
+    if (area === null) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
-        searchRestaurants({ query, ...filters }, controller.signal)
+        searchRestaurants({ query, ...filters, area }, controller.signal)
           .then((found) => {
             setResults(found);
             setStatus("ready");
@@ -70,7 +85,7 @@ export default function MapPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, filters, retries]);
+  }, [query, filters, area, retries]);
 
   // Nearest first once the user shares their location
   const listed: ListedRestaurant[] = useMemo(() => {
@@ -83,7 +98,6 @@ export default function MapPage() {
   const focused =
     openId === null ? null : results.find((r) => r.id === openId) ?? (loadedDetail?.id === openId ? loadedDetail : null);
   const pins = focused && !results.some((r) => r.id === focused.id) ? [...results, focused] : results;
-  const fitKey = `${results.map((r) => r.id).join(",")}|${nearMe.position ? "near" : ""}`;
 
   // Clicking a pin scrolls its card into view (back on the list if a menu was open)
   useEffect(() => {
@@ -119,7 +133,7 @@ export default function MapPage() {
     setSelectedId(null);
   };
 
-  const filtered = query.trim() !== "" || filters.dietId !== null || filters.maxCalories !== null || filters.openOnly;
+  const filtered = query.trim() !== "" || filters.dietIds.length > 0 || filters.maxCalories !== null || filters.openOnly;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#F2EFE9] font-body text-ink">
@@ -131,7 +145,8 @@ export default function MapPage() {
           focused={focused}
           userPosition={nearMe.position}
           panelOpen={panelOpen}
-          fitKey={fitKey}
+          onAreaChange={changeArea}
+          cappedArea={areaCapped ? area : null}
           onHover={setHoveredId}
           onSelect={selectFromMap}
         />
@@ -177,8 +192,12 @@ export default function MapPage() {
             </span>
             <span className="font-display text-lg font-semibold tracking-tight">MenuMap</span>
           </Link>
-          <Link to="/orders" className="text-[13.5px] font-semibold text-sage hover:text-sage-dark">
-            Your orders
+          {/* A business owner's link goes to their dashboard instead of a diner's order history */}
+          <Link
+            to={owner ? "/business/dashboard" : "/orders"}
+            className="text-[13.5px] font-semibold text-sage hover:text-sage-dark"
+          >
+            {owner ? "Dashboard" : "Your orders"}
           </Link>
         </div>
 
@@ -222,7 +241,7 @@ export default function MapPage() {
                 <>
                   <div className="flex items-center justify-between px-2 pt-3 pb-1.5">
                     <span className="text-[12.5px] font-bold uppercase tracking-wide text-muted-2">
-                      {listed.length === 0 ? "No matches" : plural(listed.length, "restaurant")}
+                      {listed.length > 0 ? plural(listed.length, "restaurant") : filtered ? "No matches" : "No restaurants here"}
                       {nearMe.position && listed.length > 0 && " · nearest first"}
                     </span>
                     {filtered && (
@@ -238,10 +257,16 @@ export default function MapPage() {
                       </button>
                     )}
                   </div>
+                  {areaCapped && (
+                    <p className="m-0 px-2 pb-1.5 text-[12.5px] leading-snug text-muted-2">
+                      The map is zoomed far out, so only the outlined area around its center is searched.
+                    </p>
+                  )}
                   {listed.length === 0 ? (
                     <p className="m-0 px-2 py-2 text-[14px] leading-relaxed text-muted">
-                      Nothing matches every word and filter. Try fewer words, or search for a dish or cuisine, like
-                      “ramen” or “vegan”.
+                      {filtered
+                        ? "Nothing here matches every word and filter. Move or zoom out the map, try fewer words, or search for a dish or cuisine, like “ramen” or “vegan”."
+                        : "No restaurants in this part of the map. Move or zoom out the map to look around."}
                     </p>
                   ) : (
                     <RestaurantList

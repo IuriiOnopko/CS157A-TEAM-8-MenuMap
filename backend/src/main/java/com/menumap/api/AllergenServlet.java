@@ -92,7 +92,7 @@ public class AllergenServlet extends HttpServlet {
             
             conn.commit();
 
-            resp.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            resp.setStatus(204); // saved, nothing to send back
 
         } catch (SQLException e) {
             log("Saving allergens failed", e);

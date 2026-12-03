@@ -60,6 +60,6 @@ public class SessionServlet extends HttpServlet {
         if (session != null) {
             session.invalidate();
         }
-        resp.setStatus(HttpServletResponse.SC_NO_CONTENT); // 204: signed out, nothing to send back
+        resp.setStatus(204); // signed out, nothing to send back
     }
 }

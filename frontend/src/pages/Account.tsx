@@ -7,7 +7,7 @@ import WipeDataSection from "../components/account/WipeDataSection";
 import { clearPreferences } from "../lib/preferences";
 
 // Landing page after a customer logs in, with their account settings below.
-// The cards are placeholders for features coming in later sprints.
+// A card without an href is shown as "Soon" (table ordering starts from a QR code, not from here).
 
 const BASE = process.env.PUBLIC_URL;
 
@@ -31,7 +31,7 @@ const actions = [
   {
     title: "My orders",
     body: "See your current orders and past purchases.",
-    href: undefined,
+    href: `${BASE}/orders`,
     icon: (
       <path d="M7 3h10l1 4H6l1-4ZM6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7Zm4 5h4M10 16h4" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
     ),

@@ -3,9 +3,9 @@ import Header from "../components/Header";
 import StatsPanel from "../components/StatsPanel";
 import Footer from "../components/Footer";
 
-// NOTE: links to /restaurants, /signup, /business, etc. point at pages that
-// will be built in later sprints. For sprint 1 the only live data on this
-// page is the restaurant count in <StatsPanel />.
+// NOTE: the /business/apply and /about links point at pages that will be built
+// in later sprints. The only live data on this page is the restaurant count
+// in <StatsPanel />.
 
 const steps = [
   {

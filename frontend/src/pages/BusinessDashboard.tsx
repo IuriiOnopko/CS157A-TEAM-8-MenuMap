@@ -2,12 +2,18 @@ import React, { useCallback, useEffect, useState } from "react";
 import { getCurrentUser } from "../utils/currentUser";
 import { useSession } from "../session/SessionContext";
 import { getRestaurantOrders, updateOrderStatus, Order, OrderStatus, FINAL_STATUSES } from "../api/orders";
+import { getMyRestaurants, OwnedRestaurant } from "../api/business";
 import { errorMessage } from "../api/http";
+import { EmptyState, SectionCard } from "../components/business/DashboardUi";
+import InfoTab from "../components/business/InfoTab";
+import MenuTab from "../components/business/MenuTab";
+import RestrictionsTab from "../components/business/RestrictionsTab";
 
 // Basic owner dashboard shown after a business login.
 // Sections match the Business-Owner View in the project report.
-// Orders are loaded and updated through UpdateOrderServlet (/api/update/orders);
-// the menu, info and restrictions sections still show empty states.
+// Orders are loaded and updated through UpdateOrderServlet (/api/update/orders).
+// The menu, info and restrictions tabs work on one of the owner's restaurants
+// (BusinessRestaurantServlet) and live in components/business/.
 
 const BASE = process.env.PUBLIC_URL;
 
@@ -45,10 +51,17 @@ const NEXT_STEP: Partial<Record<OrderStatus, { status: OrderStatus; label: strin
 };
 
 export default function BusinessDashboard() {
+  const { user: sessionUser, loading: sessionLoading, signOut } = useSession();
   const stored = getCurrentUser();
-  const user = stored && stored.role === "BUSINESS_OWNER" ? stored : null;
+
+  // The server's session decides who is signed in. Until it has loaded, the copy saved at login
+  // stands in, so the page doesn't flash "login required" right after signing in. A new tab has
+  // no saved copy, so the session is what lets the header's Dashboard link open the page there
+  const ownerEmail = sessionLoading
+    ? (stored?.role === "BUSINESS_OWNER" ? stored.email : null)
+    : (sessionUser?.accountType === "BUSINESS_OWNER" ? sessionUser.email : null);
+
   const [tab, setTab] = useState<Tab>("overview");
-  const { signOut } = useSession();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
@@ -61,8 +74,30 @@ export default function BusinessDashboard() {
   const [cancelReason, setCancelReason] = useState("");
   const [updateErrors, setUpdateErrors] = useState<Record<number, string>>({});
 
-  // getCurrentUser() returns a new object every render, so depend on this flag instead of `user`
-  const isOwner = user !== null;
+  // the restaurants this owner runs, and which one the menu, info and restrictions tabs show
+  const [restaurants, setRestaurants] = useState<OwnedRestaurant[] | null>(null);
+  const [restaurantsError, setRestaurantsError] = useState("");
+  const [restaurantId, setRestaurantId] = useState<number | null>(null);
+
+  // the effects below load data only for an owner, and run again if that changes
+  const isOwner = ownerEmail !== null;
+
+  // also re-run after the info or restrictions tab saves, so every tab shows what the server has
+  const loadRestaurants = useCallback(async () => {
+    try {
+      const list = await getMyRestaurants();
+      setRestaurants(list);
+      setRestaurantsError("");
+      // keep the restaurant being managed, unless it's no longer in the list
+      setRestaurantId((current) => (list.some((r) => r.id === current) ? current : (list[0]?.id ?? null)));
+    } catch (err) {
+      setRestaurantsError(errorMessage(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isOwner) loadRestaurants();
+  }, [isOwner, loadRestaurants]);
 
   // loads the orders and returns them, so an update can check what the server actually saved
   const loadOrders = useCallback(async (): Promise<Order[] | null> => {
@@ -114,7 +149,10 @@ export default function BusinessDashboard() {
     window.location.href = `${BASE}/business/login`;
   }
 
-  if (!user) {
+  if (!isOwner) {
+    // a new tab: nothing saved yet and the session still loading, so wait instead of saying "login required"
+    if (sessionLoading) return null;
+
     return (
       <div className="min-h-screen bg-cream font-body text-ink flex items-center justify-center px-6">
         <div className="max-w-md w-full text-center bg-card border border-border rounded-2xl px-6 py-10">
@@ -132,6 +170,34 @@ export default function BusinessDashboard() {
   }
 
   const current = TABS.find((t) => t.key === tab)!;
+
+  const restaurant = restaurants?.find((r) => r.id === restaurantId) ?? null;
+  const perRestaurant = tab === "menu" || tab === "info" || tab === "restrictions";
+
+  // the menu, info and restrictions tabs need a restaurant before they can show anything
+  function withRestaurant(show: (restaurant: OwnedRestaurant) => React.ReactNode) {
+    if (restaurantsError) {
+      return (
+        <p role="alert" className="mt-6 text-sm text-red-600">
+          {restaurantsError}
+        </p>
+      );
+    }
+    if (!restaurants) {
+      return <p className="mt-6 text-sm text-muted">Loading your restaurant…</p>;
+    }
+    if (!restaurant) {
+      return (
+        <SectionCard title="Restaurant">
+          <EmptyState
+            title="No restaurant yet"
+            body="No restaurant is assigned to this business account. Contact the MenuMap team to get set up."
+          />
+        </SectionCard>
+      );
+    }
+    return show(restaurant);
+  }
 
   const today = new Date().toDateString();
 
@@ -174,7 +240,7 @@ export default function BusinessDashboard() {
             </span>
           </div>
           <div className="ml-auto flex items-center gap-3 min-w-0">
-            <span className="hidden sm:inline text-sm text-[#FBF6EC]/70 truncate max-w-[240px]">{user.email}</span>
+            <span className="hidden sm:inline text-sm text-[#FBF6EC]/70 truncate max-w-[240px]">{ownerEmail}</span>
             <button
               onClick={logOut}
               className="px-3.5 py-1.5 rounded-[9px] text-sm font-semibold border border-[#FBF6EC]/25 hover:bg-[#FBF6EC]/10 transition-colors"
@@ -210,6 +276,25 @@ export default function BusinessDashboard() {
 
         {/* Main content */}
         <main className="flex-1 min-w-0 px-5 md:px-10 py-8 md:py-10 max-w-5xl">
+          {/* which restaurant is shown: a picker when the owner runs more than one */}
+          {perRestaurant && restaurants && restaurants.length > 1 ? (
+            <select
+              value={restaurantId ?? ""}
+              onChange={(e) => setRestaurantId(Number(e.target.value))}
+              aria-label="Restaurant to manage"
+              className="mb-2 h-9 px-2.5 rounded-[9px] border border-border-strong bg-card text-[13px] font-semibold"
+            >
+              {restaurants.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            restaurants?.length === 1 && (
+              <p className="mb-1 text-[12.5px] font-bold uppercase tracking-wide text-muted-2">{restaurants[0].name}</p>
+            )
+          )}
           <h1 className="font-display text-[30px] font-semibold tracking-tight">{current.label}</h1>
 
           {tab === "overview" && (
@@ -373,56 +458,15 @@ export default function BusinessDashboard() {
             </>
           )}
 
-          {tab === "menu" && (
-            <>
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[15px] text-muted">Manage your categories, items, prices and availability.</p>
-                <button disabled className="h-10 px-4 rounded-[10px] bg-sage text-[#FBF6EC] text-sm font-semibold opacity-50 cursor-not-allowed">
-                  + Add category
-                </button>
-              </div>
-              <SectionCard title="Categories">
-                <EmptyState title="Your menu is empty" body="Add a category like “Starters” or “Drinks”, then add items to it." />
-              </SectionCard>
-            </>
-          )}
+          {/* keyed by restaurant, so switching restaurants starts each tab fresh */}
+          {tab === "menu" && withRestaurant((r) => <MenuTab key={r.id} restaurantId={r.id} />)}
 
-          {tab === "info" && (
-            <>
-              <p className="mt-1 text-[15px] text-muted">What customers see on your restaurant page.</p>
-              <SectionCard title="Details">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <ReadOnlyField label="Restaurant name" />
-                  <ReadOnlyField label="Phone" />
-                  <ReadOnlyField label="Street address" wide />
-                  <ReadOnlyField label="Description" wide tall />
-                </div>
-              </SectionCard>
-              <SectionCard title="Hours">
-                <EmptyState title="No hours set" body="Opening hours for each day of the week will appear here." />
-              </SectionCard>
-            </>
-          )}
+          {tab === "info" && withRestaurant((r) => <InfoTab key={r.id} restaurant={r} onSaved={loadRestaurants} />)}
 
-          {tab === "restrictions" && (
-            <>
-              <p className="mt-1 text-[15px] text-muted">Pause ordering or block specific customers.</p>
-              <SectionCard title="Ordering">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-semibold text-[15px]">Accept new orders</p>
-                    <p className="text-sm text-muted">Turn this off to temporarily stop all customer orders.</p>
-                  </div>
-                  <span className="w-11 h-6 rounded-full bg-sage relative shrink-0 opacity-60" aria-hidden>
-                    <span className="absolute right-0.5 top-0.5 w-5 h-5 rounded-full bg-white" />
-                  </span>
-                </div>
-              </SectionCard>
-              <SectionCard title="Blocked customers">
-                <EmptyState title="No blocked customers" body="Customers you block won't be able to order from your restaurant." />
-              </SectionCard>
-            </>
-          )}
+          {tab === "restrictions" &&
+            withRestaurant((r) => (
+              <RestrictionsTab key={r.id} restaurant={r} onRestaurantChanged={loadRestaurants} />
+            ))}
         </main>
       </div>
     </div>
@@ -513,33 +557,6 @@ function OrderActions({
       <button onClick={onStartCancel} disabled={busy} className={`${button} border border-border-strong text-red-600 hover:bg-cream`}>
         Cancel
       </button>
-    </div>
-  );
-}
-
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-6 bg-card border border-border rounded-2xl">
-      <h2 className="px-5 pt-4 pb-3 border-b border-border text-[14px] font-semibold">{title}</h2>
-      <div className="p-5">{children}</div>
-    </section>
-  );
-}
-
-function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="text-center py-8">
-      <p className="font-semibold text-[15px]">{title}</p>
-      <p className="mt-1 text-sm text-muted max-w-sm mx-auto">{body}</p>
-    </div>
-  );
-}
-
-function ReadOnlyField({ label, wide = false, tall = false }: { label: string; wide?: boolean; tall?: boolean }) {
-  return (
-    <div className={wide ? "sm:col-span-2" : ""}>
-      <p className="text-[13px] font-semibold mb-1.5">{label}</p>
-      <div className={`rounded-[10px] border-[1.5px] border-border bg-cream/60 ${tall ? "h-20" : "h-11"}`} />
     </div>
   );
 }
