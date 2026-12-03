@@ -6,6 +6,8 @@ import Signup from "./pages/Signup";
 import Account from "./pages/Account";
 import BusinessLogin from "./pages/BusinessLogin";
 import BusinessDashboard from "./pages/BusinessDashboard";
+import AdminLogin from "./pages/AdminLogin";
+import AdminDashboard from "./pages/AdminDashboard";
 import MapPage from "./pages/MapPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import OrderHistoryPage from "./pages/OrderHistoryPage";
@@ -27,6 +29,8 @@ function App() {
           <Route path="/account" element={<Account />} />
           <Route path="/business/login" element={<BusinessLogin />} />
           <Route path="/business/dashboard" element={<BusinessDashboard />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/restaurants/:restaurantId?" element={<MapPage />} />
           <Route path="/table/:token" element={<TableOrderPage />} />
           <Route path="/orders" element={<OrderHistoryPage />} />

@@ -5,7 +5,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
-import org.mindrot.jbcrypt.BCrypt;
+//import org.mindrot.jbcrypt.BCrypt;
 
 import com.menumap.db.Database;
 
@@ -18,7 +18,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class BusinessLoginServlet extends HttpServlet {
 
     private static final String GET_USER = "SELECT password_hash, user_id, account_type FROM user_account WHERE ? = email";
-    
+
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         resp.setContentType("application/json");
@@ -26,9 +26,10 @@ public class BusinessLoginServlet extends HttpServlet {
         String email = req.getParameter("email");
         String pass = req.getParameter("pass");
 
-        try (Connection connection = Database.getConnection(); PreparedStatement ps = Database.prepare(connection, GET_USER, email);
+        try (Connection connection = Database.getConnection();
+                PreparedStatement ps = Database.prepare(connection, GET_USER, email);
                 ResultSet rs = ps.executeQuery()) {
-            
+
             boolean businessExists = false;
 
             if (rs.next()) {

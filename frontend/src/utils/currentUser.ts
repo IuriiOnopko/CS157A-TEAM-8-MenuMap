@@ -8,7 +8,7 @@
  */
 const KEY = "menumap.user";
 
-export type AccountType = "CUSTOMER" | "BUSINESS_OWNER";
+export type AccountType = "CUSTOMER" | "BUSINESS_OWNER" | "ADMINISTRATOR";
 export type CurrentUser = { email: string; role?: AccountType };
 
 export function saveCurrentUser(user: CurrentUser, remember: boolean) {
