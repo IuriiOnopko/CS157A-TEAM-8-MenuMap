@@ -102,8 +102,8 @@ public class UpdateOrderServlet extends HttpServlet {
                 reason = updateStatus.reason();
             }
 
-            String updateInfoSQL_1 = "UPDATE customer_order SET current_status = ?, cancellation_reason = ? WHERE order_id = ? AND restaurant_id IN (SELECT restaurant_id FROM owns_restaurant WHERE business_owner_id = ?)";
-            Database.update(conn, updateInfoSQL_1, theStatus, reason, orderId, ownerId);
+            String updateInfoSQL = "UPDATE customer_order SET current_status = ?, cancellation_reason = ? WHERE order_id = ? AND restaurant_id IN (SELECT restaurant_id FROM owns_restaurant WHERE business_owner_id = ?)";
+            Database.update(conn, updateInfoSQL, theStatus, reason, orderId, ownerId);
 
             Json.write(resp, 200, Map.of("ok", true));
 
