@@ -19,7 +19,7 @@ public class BuisnessOwnerCreateServlet extends HttpServlet {
 
     private static final String GET_MAX = "SELECT MAX(user_id) AS id FROM user_account";
 
-    private static final String GET_REST = "SELECT restaurant_id, name FROM restaurant";
+    private static final String GET_REST = "SELECT restaurant_id, name FROM restaurant WHERE restaurant_id NOT IN (SELECT restaurant_id FROM owns_restaurant)";
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
