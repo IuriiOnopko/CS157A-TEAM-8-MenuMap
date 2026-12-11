@@ -290,9 +290,10 @@ function ManageUsersTab() {
       // the servlet answers OK even when nothing changed, so confirm against a fresh list
       const fresh = await load();
       const after = fresh?.find((x) => x.user_id === u.user_id);
-      const worked = action === "delete" ? !after : after?.account_status === "SUSPENDED";
+      const worked =
+        action === "delete" ? !after : action === "activate" ? !!after && after.account_status !== "SUSPENDED" : after?.account_status === "SUSPENDED";
       if (fresh && !worked) {
-        setRowErrors((e) => ({ ...e, [u.user_id]: `The user wasn't ${action === "delete" ? "deleted" : "suspended"}. Check the backend logs.` }));
+        setRowErrors((e) => ({ ...e, [u.user_id]: `The user wasn't ${action === "delete" ? "deleted" : action === "activate" ? "reactivated" : "suspended"}. Check the backend logs.` }));
       }
       setConfirmDeleteId(null);
     } catch (err) {
@@ -360,6 +361,13 @@ function ManageUsersTab() {
                           className="px-3 py-1.5 rounded-[9px] text-[13px] font-semibold border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           {rowBusy && busy?.action === "suspend" ? "Suspending..." : suspended ? "Suspended" : "Suspend"}
+                        </button>
+                        <button
+                          onClick={() => act(u, "activate")}
+                          disabled={rowBusy || !suspended}
+                          className="px-3 py-1.5 rounded-[9px] text-[13px] font-semibold border border-[#CFE1D5] text-sage-dark hover:bg-[#E6F0E9] disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {rowBusy && busy?.action === "activate" ? "Reactivating..." : "Reactivate"}
                         </button>
                         <button
                           onClick={() => setConfirmDeleteId(u.user_id)}

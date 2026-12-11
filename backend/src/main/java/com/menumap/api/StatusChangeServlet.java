@@ -25,7 +25,9 @@ public class StatusChangeServlet extends HttpServlet {
 
     private static final String CHANGE_STATUS = "UPDATE user_account SET account_status = 'SUSPENDED' WHERE user_id = ?";
 
-    private static final String SHOW_USERS = "SELECT user_id, name, account_status, account_type, email, phone_number FROM user_account";
+    private static final String SHOW_USERS = "SELECT user_id, name, account_status, account_type, email, phone_number FROM user_account WHERE account_type <> 'ADMINISTRATOR'";
+
+    private static final String CHANGE_STATUS_ACTIVATE = "UPDATE user_account SET account_status = 'ACTIVE' WHERE user_id = ?";
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -53,6 +55,8 @@ public class StatusChangeServlet extends HttpServlet {
                     Database.update(connection, DELETE_BUS, userID);
                     Database.update(connection, DELETE_USER, userID);
                 }
+            } else if (action.equals("activate")) {
+                Database.update(connection, CHANGE_STATUS_ACTIVATE, userID);
             }
 
         } catch (Exception e) {
