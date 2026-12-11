@@ -17,7 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @WebServlet("/api/business/login")
 public class BusinessLoginServlet extends HttpServlet {
 
-    private static final String GET_USER = "SELECT password_hash, user_id, account_type FROM user_account WHERE ? = email";
+    private static final String GET_USER = "SELECT password_hash, user_id, account_type, account_status FROM user_account WHERE ? = email";
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
@@ -35,10 +35,11 @@ public class BusinessLoginServlet extends HttpServlet {
             if (rs.next()) {
                 String passStored = rs.getString("password_hash");
                 String accountType = rs.getString("account_type");
+                String status = rs.getString("account_status");
 
                 // BCrypt.checkpw(pass, passStored)
 
-                if (pass.equals(passStored) && accountType.equals("BUSINESS_OWNER")) {
+                if (pass.equals(passStored) && accountType.equals("BUSINESS_OWNER") && status.equals("ACTIVE")) {
                     businessExists = true;
                     int id = rs.getInt("user_id");
                     req.getSession().setAttribute("userId", id);

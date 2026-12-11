@@ -7,7 +7,7 @@ import { apiFetch } from "./http";
  * GET  /api/business/register   BuisnessOwnerCreateServlet  list of restaurants (id + name)
  * POST /api/business/register   BuisnessOwnerCreateServlet  form: email, pass, phoneNum, name, restaurant_id
  * GET  /api/admin/change        StatusChangeServlet         list of every user
- * POST /api/admin/change        StatusChangeServlet         form: action ("suspend" | "delete"), user_id
+ * POST /api/admin/change        StatusChangeServlet         form: action ("suspend" | "delete" | "activate"), user_id
  * POST /api/admin/create/rest   CreateRestaurantServlet     form: name, description, phone, street_address,
  *                                                           city, state, postal_code, price_level
  */
@@ -23,7 +23,7 @@ export type AdminUser = {
   phone_number: string;
 };
 
-export type UserAction = "suspend" | "delete";
+export type UserAction = "suspend" | "delete" | "activate";
 
 export type NewBusinessOwner = {
   name: string;
